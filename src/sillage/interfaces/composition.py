@@ -16,10 +16,15 @@ from sillage.adapters.chem import (
     RdkitMoleculeReader,
 )
 from sillage.adapters.chem.names import NAMES_FILE, NameIndex
-from sillage.adapters.models import ArtifactOdorPredictor, ArtifactScopePolicy
+from sillage.adapters.models import (
+    ArtifactOdorPredictor,
+    ArtifactScopePolicy,
+    StandardizedMeanSpace,
+)
+from sillage.adapters.models.mixture_space import MIXTURES_FILE
 from sillage.adapters.models.odor_map import MAP_FILE, EmbeddingMap
 from sillage.adapters.pubchem import PubChemResolver
-from sillage.application import ExplainNote, PredictOdor
+from sillage.application import CompareMixtures, ExplainNote, PredictOdor
 from sillage.domain.ports import MoleculeDepicter, NameDirectory, OdorMap
 from sillage.models.artifact import OdorModel
 from sillage.paths import model_dir
@@ -42,6 +47,9 @@ class Services:
 
     explain: ExplainNote | None = None
     """None when the model cannot trace its answers to atoms."""
+
+    compare: CompareMixtures | None = None
+    """None when the model ships without mixture parameters."""
 
 
 def build_predict_odor(directory: Path | None = None, *, online: bool | None = None) -> PredictOdor:
@@ -73,6 +81,7 @@ def build_predict_odor(directory: Path | None = None, *, online: bool | None = N
 
 
 def build_services(directory: Path | None = None, *, online: bool | None = None) -> Services:
+    directory = directory if directory is not None else model_dir()
     predict = build_predict_odor(directory, online=online)
     references = predict.references
     baseline = (
@@ -86,7 +95,15 @@ def build_services(directory: Path | None = None, *, online: bool | None = None)
         if getattr(predictor, "explains", False)
         else None
     )
+    # Optional: built by scripts/build_mixture_space.py, absent before step 4.5.
+    mixtures_file = directory / MIXTURES_FILE
+    compare = (
+        CompareMixtures(predict, StandardizedMeanSpace.from_file(mixtures_file))
+        if mixtures_file.exists()
+        else None
+    )
     return Services(
+        compare=compare,
         explain=explain,
         predict=predict,
         depict=RdkitDepicter(),

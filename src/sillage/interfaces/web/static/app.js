@@ -656,6 +656,141 @@ input.addEventListener("keydown", (event) => {
 
 input.addEventListener("blur", () => setTimeout(closeSuggestions, 100));
 
+// ---- two mixtures --------------------------------------------------------------
+
+const compareForm = document.getElementById("compare-form");
+const compareFirst = document.getElementById("compare-first");
+const compareSecond = document.getElementById("compare-second");
+const compareSubmit = document.getElementById("compare-submit");
+const compareResult = document.getElementById("compare-result");
+let compareController = null;
+
+const lines = (text) => text.split("\n").map((line) => line.trim()).filter(Boolean);
+
+// Floored like every number on the page: 0.489 is "0,48", never rounded up past it.
+const floored = (value) => decimal(Math.floor(value * 100 + 1e-9) / 100, 2);
+// An error is rounded the other way: 0.1377 is "±0,14", never shown smaller than it is.
+const ceiled = (value) => decimal(Math.ceil(value * 100 - 1e-9) / 100, 2);
+
+async function compareMixtures() {
+  const first = lines(compareFirst.value);
+  const second = lines(compareSecond.value);
+  if (!first.length || !second.length) {
+    showComparison(renderProblem("Впишите хотя бы по одной молекуле в каждую смесь."));
+    return;
+  }
+  compareController?.abort();
+  compareController = new AbortController();
+  compareSubmit.setAttribute("aria-busy", "true");
+  compareResult.setAttribute("aria-busy", "true");
+  try {
+    const response = await fetch("/compare", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ first, second }),
+      signal: compareController.signal,
+    });
+    if (response.status === 404) {
+      showComparison(renderProblem("Эта версия модели не умеет сравнивать смеси."));
+      return;
+    }
+    const body = await response.json();
+    showComparison(body.refused ? renderMixtureRefusal(body) : renderComparison(body));
+  } catch (error) {
+    if (error.name === "AbortError") return;
+    showComparison(renderProblem("Сервис не ответил. Попробуйте ещё раз."));
+  } finally {
+    compareSubmit.setAttribute("aria-busy", "false");
+    compareResult.setAttribute("aria-busy", "false");
+  }
+}
+
+function showComparison(content) {
+  compareResult.replaceChildren(content);
+  compareResult.hidden = false;
+}
+
+function renderMixtureRefusal(refusal) {
+  if (refusal.reason === "no_usable_molecule") {
+    const which = /first/.test(refusal.detail) ? "первой" : "второй";
+    return renderProblem(
+      `В ${which} смеси не осталось ни одной молекулы, для которой модель отвечает. ` +
+        "Проверьте названия или замените отказанные молекулы.",
+    );
+  }
+  if (/limit is/.test(refusal.detail)) return renderProblem("В одной смеси больше 50 молекул: это предел.");
+  return renderProblem("Каждая смесь должна содержать хотя бы одну молекулу.");
+}
+
+function renderComparison(c) {
+  const verdict = c.identical
+    ? h(
+        "div",
+        { class: "verdict" },
+        h("p", { class: "verdict__number" }, h("strong", {}, "Одинаковые")),
+        h("p", {}, "В обеих смесях одни и те же молекулы, поэтому и запах один. Модель здесь не нужна."),
+      )
+    : h(
+        "div",
+        { class: "verdict" },
+        h("p", { class: "verdict__number" }, h("strong", {}, floored(c.distance)), h("span", {}, "из 1")),
+        h("div", { class: "meter", "aria-hidden": "true" }, h("span", { class: "meter__fill", style: `--p: ${c.distance}` })),
+        h("div", { class: "verdict__scale", "aria-hidden": "true" }, h("span", {}, "одинаково"), h("span", {}, "совсем по-разному")),
+        h(
+          "p",
+          {},
+          `Из пар смесей, которые сравнивали люди, ${percent(c.more_distant_share)} они сочли более разными, чем эту.`,
+        ),
+        h(
+          "p",
+          { class: "verdict__error" },
+          `Типичная ошибка ±${ceiled(c.typical_error)} — почти столько же, сколько разброс оценок самих людей. ` +
+            "Число годится, чтобы расставить несколько пар по порядку, а не как точная мера для одной.",
+        ),
+      );
+  return h("div", {}, verdict, h("div", { class: "mixtures" }, mixtureList("Первая смесь", c.first), mixtureList("Вторая смесь", c.second)));
+}
+
+function mixtureList(title, components) {
+  return h(
+    "section",
+    { "aria-label": title },
+    h("h3", {}, title),
+    h(
+      "ul",
+      {},
+      components.map((c) => {
+        const name = c.names?.display || c.query;
+        const note = c.refusal
+          ? `не учтена: ${(REFUSALS[c.refusal.reason]?.title || "модель отказалась").replace(/\.$/, "").toLocaleLowerCase("ru-RU")}`
+          : c.repeated
+            ? "уже есть в этой смеси, учтена один раз"
+            : null;
+        return h(
+          "li",
+          { class: c.refusal ? "is-left-out" : c.repeated ? "is-repeated" : null },
+          h("span", { class: "mixtures__name" }, capitalize(name)),
+          c.molecule && h("span", { class: "mixtures__formula" }, formula(c.molecule.formula)),
+          note && h("small", {}, note),
+        );
+      }),
+    ),
+  );
+}
+
+compareForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  compareMixtures();
+});
+
+document.querySelectorAll(".chip[data-first]").forEach((chip) =>
+  chip.addEventListener("click", () => {
+    compareFirst.value = chip.dataset.first;
+    compareSecond.value = chip.dataset.second;
+    compareMixtures();
+  }),
+);
+
 // ---- wiring ------------------------------------------------------------------
 
 form.addEventListener("submit", (event) => {
@@ -663,7 +798,7 @@ form.addEventListener("submit", (event) => {
   predict(input.value);
 });
 
-document.querySelectorAll(".chip").forEach((chip) =>
+document.querySelectorAll(".chip[data-query]").forEach((chip) =>
   chip.addEventListener("click", () => predict(chip.dataset.query)),
 );
 

@@ -46,7 +46,9 @@ DEFAULT_NEIGHBOURS = 5
 
 
 @dataclass(frozen=True, slots=True)
-class _Resolved:
+class Resolved:
+    """What a line of input turned out to be, before any prediction."""
+
     molecule: Molecule
     names: MoleculeNames | None
     kind: str
@@ -64,23 +66,10 @@ class PredictOdor:
     odor_map: OdorMap | None = None
 
     def __call__(self, text: str, *, neighbours: int = DEFAULT_NEIGHBOURS) -> OdorReport | Refusal:
-        text = text.strip()
-        if not text:
-            return Refusal(RefusalReason.INVALID_INPUT, "empty input")
-        if len(text) > MAX_INPUT_LENGTH:
-            return Refusal(
-                RefusalReason.INVALID_INPUT,
-                f"input is {len(text)} characters long, the limit is {MAX_INPUT_LENGTH}",
-            )
-
-        resolved = self._resolve(text)
+        resolved = self.read(text)
         if isinstance(resolved, Refusal):
             return resolved
         molecule = resolved.molecule
-
-        refusal = self.scope.check(molecule)
-        if refusal is not None:
-            return refusal
 
         caveats = ()
         if molecule.has_stereo:
@@ -107,18 +96,44 @@ class PredictOdor:
             ),
         )
 
-    def _resolve(self, text: str) -> _Resolved | Refusal:
-        if self.names is not None and (found := self.names.find(text)) is not None:
-            smiles, names, matched = found
-            return _Resolved(self.reader.read(smiles), names, "name", matched)
+    def read(self, text: str) -> Resolved | Refusal:
+        """Steps 1 and 2: the molecule a line of input names, or why there is none.
+
+        Shared with mixture comparison, so one molecule is accepted or refused the same
+        way wherever it is typed."""
+        text = text.strip()
+        if not text:
+            return Refusal(RefusalReason.INVALID_INPUT, "empty input")
+        if len(text) > MAX_INPUT_LENGTH:
+            return Refusal(
+                RefusalReason.INVALID_INPUT,
+                f"input is {len(text)} characters long, the limit is {MAX_INPUT_LENGTH}",
+            )
+        resolved = self._resolve(text)
+        if isinstance(resolved, Refusal):
+            return resolved
+        refusal = self.scope.check(resolved.molecule)
+        return resolved if refusal is None else refusal
+
+    def _resolve(self, text: str) -> Resolved | Refusal:
+        # Matching folds a name to letters and digits, so a SMILES string folds too:
+        # C(=CC(=O)O)C(=O)O became "koko" and hit a synonym of a different molecule.
+        # Text that reads as SMILES is therefore parsed first, and looked up as a name
+        # only if it does not parse ("E330" is both SMILES-like and a name).
+        name_like = looks_like_name(text)
+        if name_like and (found := self._find(text)) is not None:
+            return found
 
         try:
             molecule = self.reader.read(text)
         except InvalidMolecule as error:
-            if not looks_like_name(text):
-                return Refusal(RefusalReason.INVALID_INPUT, str(error))
+            if not name_like:
+                found = self._find(text)
+                return (
+                    found if found is not None else Refusal(RefusalReason.INVALID_INPUT, str(error))
+                )
         else:
-            return _Resolved(molecule, self._names_of(molecule.smiles), "smiles")
+            return Resolved(molecule, self._names_of(molecule.smiles), "smiles")
 
         if self.resolver is None:
             return Refusal(RefusalReason.UNKNOWN_NAME, f"no molecule called {text!r} is known")
@@ -135,7 +150,13 @@ class PredictOdor:
         except InvalidMolecule as error:
             return Refusal(RefusalReason.UNKNOWN_NAME, str(error))
         # The local directory knows the Russian name; the online service does not.
-        return _Resolved(molecule, self._names_of(molecule.smiles) or names, "name", names.en)
+        return Resolved(molecule, self._names_of(molecule.smiles) or names, "name", names.en)
+
+    def _find(self, text: str) -> Resolved | None:
+        if self.names is None or (found := self.names.find(text)) is None:
+            return None
+        smiles, names, matched = found
+        return Resolved(self.reader.read(smiles), names, "name", matched)
 
     def _names_of(self, smiles: str) -> MoleculeNames | None:
         return None if self.names is None else self.names.names_of(smiles)

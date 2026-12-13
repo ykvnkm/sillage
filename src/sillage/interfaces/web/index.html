@@ -80,6 +80,42 @@
 
     <section class="result" id="result" aria-live="polite" aria-busy="false" hidden></section>
 
+    <section class="compare" id="compare" aria-labelledby="compare-title">
+      <h2 id="compare-title">Насколько по-разному пахнут две смеси?</h2>
+      <p class="compare__lede">
+        По одной молекуле на строку, названием или SMILES. Ответ — на шкале, по которой
+        люди сравнивали пары смесей: 0 — пахнут одинаково, 1 — совсем по-разному.
+      </p>
+      <form class="compare__form" id="compare-form" novalidate>
+        <label class="compare__side">
+          <span class="query__label">Первая смесь</span>
+          <textarea id="compare-first" rows="5" spellcheck="false" autocomplete="off" required></textarea>
+        </label>
+        <label class="compare__side">
+          <span class="query__label">Вторая смесь</span>
+          <textarea id="compare-second" rows="5" spellcheck="false" autocomplete="off" required></textarea>
+        </label>
+        <div class="compare__actions">
+          <button class="button" type="submit" id="compare-submit"><span class="button__text">Сравнить</span></button>
+          <div class="examples" aria-labelledby="compare-examples-label">
+            <span class="examples__label" id="compare-examples-label">Примеры</span>
+            <ul class="examples__list">
+              <li><button class="chip" type="button"
+                data-first="лимонен&#10;цитраль&#10;линалоол"
+                data-second="лимонен&#10;цитраль&#10;линалилацетат">Цитрус и цитрус</button></li>
+              <li><button class="chip" type="button"
+                data-first="лимонен&#10;цитраль&#10;линалоол"
+                data-second="гераниол&#10;фенилэтиловый спирт&#10;цитронеллол">Цитрус и роза</button></li>
+              <li><button class="chip" type="button"
+                data-first="ванилин&#10;этилванилин&#10;кумарин"
+                data-second="диметилсульфид&#10;индол&#10;скатол">Ваниль и сера</button></li>
+            </ul>
+          </div>
+        </div>
+      </form>
+      <div class="compare__result" id="compare-result" aria-live="polite" aria-busy="false" hidden></div>
+    </section>
+
     <section class="how" id="how" aria-labelledby="how-title">
       <h2 id="how-title">Как читать ответ</h2>
 

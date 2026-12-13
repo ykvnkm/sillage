@@ -8,6 +8,9 @@ Endpoints:
 - ``POST /predict`` -- SMILES in, odour report out. **A refusal is HTTP 422** with a
   stable ``reason`` code, the same body shape whether the input failed schema
   validation or fell outside the model's scope. A caller handles one error format.
+- ``POST /compare`` -- two lists of molecules in, how differently people would find
+  the two mixtures smell out (journal E-027). 404 when the model ships without
+  mixture parameters; 422 with ``no_usable_molecule`` when a mixture has nothing left.
 - ``GET /`` -- the web interface (static HTML, CSS and JS; no build step).
 - ``GET /depict?smiles=...`` -- the molecule drawn as SVG.
 - ``GET /suggest?q=...`` -- known molecule names starting like the typed text.
@@ -41,6 +44,8 @@ from sillage.application import MAX_INPUT_LENGTH
 from sillage.domain import InvalidMolecule, Refusal
 from sillage.interfaces.api.metrics import ServiceMetrics
 from sillage.interfaces.api.schemas import (
+    CompareOut,
+    CompareRequest,
     ExplainRequest,
     ExplanationOut,
     MapOut,
@@ -51,6 +56,7 @@ from sillage.interfaces.api.schemas import (
     RefusalOut,
     ReportOut,
     SuggestionOut,
+    compare_out,
     map_out,
     model_out,
     names_out,
@@ -79,6 +85,7 @@ def create_app(load: Callable[[], Services] | None = None) -> FastAPI:
             services = load()
         app.state.predict = services.predict
         app.state.explain = services.explain
+        app.state.compare = services.compare
         app.state.depict = services.depict
         app.state.names = services.names
         # The map never changes while the process runs: serialise it once.
@@ -173,6 +180,24 @@ def create_app(load: Callable[[], Services] | None = None) -> FastAPI:
             atoms=list(result.atoms),
             svg=svg,
         )
+
+    @app.post(
+        "/compare",
+        response_model=CompareOut,
+        responses={
+            REFUSAL_STATUS: {"model": RefusalOut, "description": "Refused, with reason"},
+            404: {"description": "This model ships without mixture comparison"},
+        },
+    )
+    def compare(body: CompareRequest, request: Request) -> CompareOut | JSONResponse:
+        """How differently two mixtures would smell to people. Each line is read like
+        a single prediction; refused lines are returned, marked, and left out."""
+        if request.app.state.compare is None:
+            return JSONResponse({"detail": "mixture comparison unavailable"}, status_code=404)
+        result = request.app.state.compare(body.first, body.second)
+        if isinstance(result, Refusal):
+            return JSONResponse(refusal_out(result).model_dump(), status_code=REFUSAL_STATUS)
+        return compare_out(result)
 
     @app.get("/", include_in_schema=False)
     def index() -> FileResponse:

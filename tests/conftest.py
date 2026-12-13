@@ -86,7 +86,26 @@ def artifact(tmp_path_factory: pytest.TempPathFactory) -> Path:
     directory = model.save(tmp_path_factory.mktemp("artifact") / "mini")
     (directory / "names.json").write_text(json.dumps(NAMES, ensure_ascii=False), "utf-8")
     write_map(directory, model, features.values)
+    write_mixtures(directory)
     return directory
+
+
+def write_mixtures(directory: Path) -> None:
+    """Mixture parameters in the format scripts/build_mixture_space.py writes, with
+    round numbers: no standardization, distance = cosine distance."""
+    (directory / "mixtures.json").write_text(
+        json.dumps(
+            {
+                "mean": [0.0] * len(LABELS),
+                "spread": [1.0] * len(LABELS),
+                "slope": 1.0,
+                "intercept": 0.0,
+                "people": [0.2, 0.5, 0.8],
+                "typical_error": 0.1,
+            }
+        ),
+        "utf-8",
+    )
 
 
 def write_map(directory: Path, model: OdorModel, features: np.ndarray) -> None:
