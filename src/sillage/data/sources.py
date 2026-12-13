@@ -10,8 +10,10 @@ Adding a source means adding an entry here, not writing another script.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass
 from enum import StrEnum
+from urllib.parse import quote
 
 
 class Redistribution(StrEnum):
@@ -140,8 +142,132 @@ PYRFUME_SOURCES = (
     ),
 )
 
+# DREAM Olfactory Mixtures Prediction Challenge (2024): how different two mixtures of
+# molecules smell to people, as a distance in [0, 1]. Training pairs come from four
+# published psychophysics studies (Snitz 2013, Bushdid 2014, Ravia 2020); the hidden
+# test set and the post-challenge validation set were collected for the challenge.
+# Every team's test submission is included, so the leaderboard is recomputed rather
+# than copied (journal E-026). The repository ships no licence file: treated like
+# Pyrfume -- measure locally, publish only derived aggregates.
+_DREAM_COMMIT = "d4294949fdc55d6bab145e8d100d58c87daf1bc6"
+_DREAM_REPO = "https://github.com/Satarifard/DREAM-olfactory-mixtures-prediction-challenge"
+_DREAM_BASE = (
+    "https://raw.githubusercontent.com/Satarifard/DREAM-olfactory-mixtures-prediction-challenge/"
+    f"{_DREAM_COMMIT}"
+)
+
+
+def _dream(name: str, path: str, sha256: str, description: str) -> DataSource:
+    return DataSource(
+        name=f"dream-{name}",
+        url=f"{_DREAM_BASE}/{quote(path)}",
+        filename=f"dream_{name.replace('-', '_')}.csv",
+        sha256=sha256,
+        licence="no licence file; source terms apply",
+        homepage=f"{_DREAM_REPO}/tree/{_DREAM_COMMIT}",
+        redistribution=Redistribution.DERIVED_ONLY,
+        description=description,
+    )
+
+
+DREAM_SOURCES = (
+    _dream(
+        "train-mixtures",
+        "Training_Dataset/Mixure_Definitions_Training_set.csv",
+        "a1bb25e5fcc712143c5d9060b71f90235044a543f2dbd2f72c2a8c158f5d76cf",
+        "DREAM mixtures: training mixtures as lists of PubChem ids.",
+    ),
+    _dream(
+        "train-distances",
+        "Training_Dataset/TrainingData_mixturedist.csv",
+        "28ef260ce719be120dc3bd73062126511e229c278dde4df04186e8ddc4fe2fb2",
+        "DREAM mixtures: 730 training pairs with perceptual distance.",
+    ),
+    _dream(
+        "test-mixtures",
+        "Test_Dataset/Test_set_Mixure_Definitions.csv",
+        "be8bbadd23f46f0725c8b9050c184dd908950604342a05fbfe06bd01cee97ba8",
+        "DREAM mixtures: test mixtures.",
+    ),
+    _dream(
+        "test-distances",
+        "Test_Dataset/Test_set_mixturedist.csv",
+        "b8953a3895d8168ab318805ecb63a0b5fc3e97ac601740301db3f7c9814563e3",
+        "DREAM mixtures: 46 test pairs, the challenge's hidden answers.",
+    ),
+    _dream(
+        "validation-mixtures",
+        "Validation_Dataset/Mixure_Definitions_Validation_set.csv",
+        "db1b357a63fe8b6ab262365091b02dadeb5ee6037c5f12eb858ad0f422dcbc37",
+        "DREAM mixtures: post-challenge validation mixtures.",
+    ),
+    _dream(
+        "validation-ratings",
+        "Validation_Dataset/Dream_validation_TestRetest.csv",
+        "ca8691bacd8ba8beb14027b377146e9a334d5530e328333b81ab0374fa435a22",
+        "DREAM mixtures: validation ratings, 16 people rating each pair twice.",
+    ),
+    _dream(
+        "molecules",
+        "PostChallenge_Model/Dataset/cid_to_smiles.csv",
+        "3555cd3be1f269afd39a2631a1b13d4d359c1330cfb7b02a84bbc0f00c6a6285",
+        "DREAM mixtures: SMILES for every PubChem id used.",
+    ),
+    _dream(
+        "test-baselines",
+        "Predictions/Test_set_SOTA_Ensemble_Post_Challenge_Predictions.csv",
+        "e51906604fee660f2a7ddc516b60bad83f33c869877b7f8d2f756c5402fe5a7e",
+        "DREAM mixtures: organisers' baselines and post-challenge ensemble on the test set.",
+    ),
+    _dream(
+        "test-top6",
+        "Predictions/Test_set_Prediction_top6_Teams.csv",
+        "f04876bda62b05e7dd933f61dd7333a5489e45b549f72d6027ff989b1bcb327f",
+        "DREAM mixtures: top-6 test predictions; its rows label the baselines file.",
+    ),
+)
+
+# Team name as it appears in the file name -> checksum. Order does not matter.
+DREAM_TEAMS: dict[str, str] = {
+    "ChemSenSim Lab": "6c214fcfb18d65952613c0caf5f5d121b37a94ae605f028d54b495a689c47723",
+    "D2Smell": "4b0afcc54f3a52733ba8cd846f19302b4ec1d0d59ff9a64fa9d942dad74923cd",
+    "ISIK2024": "67e2d56e775c75a2b119df2582be90e0a1173d3181e3a7297a274606f21b0f73",
+    "KutumLab-olfa": "47c9e6ff017a12f5826e6683f445781c791cf0dbeac5941cad56adc5b538cf9a",
+    "Metformin-121": "1520526424a674aa89df7592eae511ef3c8eaa0f24ffbf7e1ccf49dd6158ae73",
+    "OlfaLab": "d8ffa0fd3a8f5a69e8cb789210e390d708de6cbb677598a7d642604f4cf668de",
+    "Olfactory24UNIBA": "1813d904ae5720ac76f8c7ea537e0d65776604b07aea2daaca26804bbfb6d367",
+    "PL21": "944574b504e9b9424d4da5894f22fa05a9c2cb8efafd14ffd0f78daeee84091c",
+    "Tamarin": "3f11012d64ac3f2a0d7a2c4ce01b0a4ddefb8e14e9845314fd7a5af93a3fe831",
+    "UMich CASI": "6089a81a9f6b1a17a9b51674ab5606e8ed1b5cdd02f1110b1a3f80fd35726b08",
+    "adomasvt": "8a49a6786b8f63f5572ae9478a542b20271e90647593fb84fd04e1d22ae2eabe",
+    "belfaction": "879c7259e94700415f89c0edb7bf6e06189dc7c3cb2bcd71a3bd795e481de3ff",
+    "gdmac": "c08ececd28dba70d85277be42bc2b35d0ae6c993e77b63d2e1d10f777b072556",
+    "hugbart": "64171909a093ae9d23fa826c61db6bbd00b55550387b098bd665826037752221",
+    "laurahsisson": "39e1590bcd59a3484958c6824781e2ae19d87c1570a3cf61e66639a5f4754574",
+    "ruhallah1020": "dae5e57d5ccf029c9047799ead1ffa3471bb0960ea1c6656515616fcee73eb28",
+    "smellycat": "e655e6c0896b2a15513fe9e8257ef47879e08b0ae4318315dc02ba27fe26ec8d",
+    "vaixegex": "6affb3d17f5085a2af61f19d18be8d555f948eca1877da0e24f65618f85b9862",
+    "who_nose": "1064ff9dd5ec8a1b0b8b2106ab0e6e2c4583f8cae073a2ff6a4325968128462d",
+}
+
+
+def dream_team_source_name(team: str) -> str:
+    return "dream-submission-" + re.sub(r"[^a-z0-9]+", "-", team.lower()).strip("-")
+
+
+DREAM_SUBMISSIONS = tuple(
+    _dream(
+        dream_team_source_name(team).removeprefix("dream-"),
+        f"Predictions/all_test_set_submissions/Test_set_Submission_form_{team}.csv",
+        sha256,
+        f"DREAM mixtures: test submission of team {team}.",
+    )
+    for team, sha256 in DREAM_TEAMS.items()
+)
+
 REGISTRY: dict[str, DataSource] = {
-    source.name: source for source in (OPENPOM_CURATED, *PYRFUME_SOURCES)
+    source.name: source
+    for source in (OPENPOM_CURATED, *PYRFUME_SOURCES, *DREAM_SOURCES, *DREAM_SUBMISSIONS)
 }
 
 
