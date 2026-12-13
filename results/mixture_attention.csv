@@ -1,0 +1,4 @@
+pooling,penalty,cv_r_Snitz 1,cv_r_Snitz 2,cv_r_Ravia 1,cv_r_Ravia 2,cv_r_Ravia 4,cv_r_Bushdid,cv_rmse_pooled,cv_r_pooled,cv_r_mean_over_studies,cv_gain_vs_mean,cv_gain_low,cv_gain_high,test_rmse,test_r,validation_rmse,validation_r
+self,0.1,-0.0421,0.3389,0.2853,0.4695,0.4369,0.5811,0.1377,0.4259,0.3449,-0.0,-0.0,0.0,0.0924,0.471,0.1213,0.5707
+mean,,-0.0421,0.3389,0.2853,0.4695,0.4369,0.5811,0.1377,0.4259,0.3449,0.0,0.0,0.0,0.0924,0.471,0.1213,0.5707
+pool,0.1,-0.006,0.4082,0.2853,0.5114,0.4224,0.5473,0.1395,0.4263,0.3614,0.001732,-0.000629,0.003887,0.0902,0.4112,0.1265,0.5726
