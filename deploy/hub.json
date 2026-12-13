@@ -2,7 +2,7 @@
   "model": {
     "name": "odor-ensemble-v3",
     "repo": "ykvnkm/sillage-odor-ensemble-v3",
-    "revision": "c21b4d6e935d57037295f8b6c5df27726ff4873f",
+    "revision": "7e6fd68f1877e531edbcf3ba8ba348799192f59d",
     "files": {
       "card.json": "7255318e674a38833ddb90d35b7ceb4aeab9ef589246237dfb3d5c44baf5266e",
       "estimator.joblib": "52130a668f32a5f13e623acb0fe77c19f732f204ab14dd16f608f902f2eec72b",
@@ -11,7 +11,8 @@
       "boosting.joblib": "55147edd5d18a5c5fdc54eaf7a36397315ec8d50d5b39164bba2d14382fb2416",
       "graph.npz": "32fc9e3eefe0b378dc34f425a069ff1d69866b567ab15c87c64a30e0d33d386c",
       "names.json": "63a92ba8383155b4754f2f66c8a38404e4b3e76d52177b1222563c2b85d2b059",
-      "map.npz": "f445f9be8f6a1977cf9c3ef630953e7bd9e28739a6b1c80f3a2995ff8fe2c1f8"
+      "map.npz": "f445f9be8f6a1977cf9c3ef630953e7bd9e28739a6b1c80f3a2995ff8fe2c1f8",
+      "mixtures.json": "5f638d846f357b0dd1fc4eed6bf5b837246503db26d7281aed9be5bf523cec0c"
     }
   }
 }

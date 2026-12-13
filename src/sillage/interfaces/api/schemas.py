@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from pydantic import AliasChoices, BaseModel, Field
 
+from sillage.application.compare_mixtures import MAX_COMPONENTS
 from sillage.application.predict_odor import DEFAULT_NEIGHBOURS, MAX_INPUT_LENGTH
 from sillage.domain import (
     FAMILY_NAMES_RU,
@@ -18,6 +19,8 @@ from sillage.domain import (
     DescriptorScore,
     Family,
     MapPoint,
+    MixtureComparison,
+    MixtureComponent,
     ModelDescription,
     MoleculeNames,
     NameSuggestion,
@@ -190,6 +193,57 @@ class NoteOut(BaseModel):
     )
 
 
+class CompareRequest(BaseModel):
+    first: list[str] = Field(
+        min_length=1,
+        max_length=MAX_COMPONENTS,
+        examples=[["лимонен", "цитраль", "линалоол"]],
+        description="Molecules of the first mixture, one name or SMILES string each.",
+    )
+    second: list[str] = Field(
+        min_length=1,
+        max_length=MAX_COMPONENTS,
+        examples=[["лимонен", "деканаль", "октаналь"]],
+    )
+
+
+class ComponentOut(BaseModel):
+    query: str = Field(description="The line as typed.")
+    counted: bool = Field(description="Whether it went into the mixture's average.")
+    molecule: MoleculeOut | None = None
+    names: NamesOut | None = None
+    refusal: RefusalOut | None = Field(
+        default=None, description="Why this molecule was left out of its mixture."
+    )
+    repeated: bool = Field(
+        default=False, description="The same molecule appears earlier in this mixture."
+    )
+
+
+class CompareOut(BaseModel):
+    model: str
+    distance: float = Field(
+        description=(
+            "How differently people would find the two mixtures smell, on the 0..1 scale "
+            "of the DREAM mixtures data: 0 the same, 1 as different as it gets."
+        )
+    )
+    more_distant_share: float = Field(
+        description="Share of the pairs people rated that they found more different."
+    )
+    typical_error: float = Field(
+        description="Root-mean-square error of `distance` on studies held out from fitting."
+    )
+    identical: bool = Field(
+        description=(
+            "Both mixtures count the same molecules. `distance` is then the low end of "
+            "the fitted line, not a measurement: show it as the same smell."
+        )
+    )
+    first: list[ComponentOut]
+    second: list[ComponentOut]
+
+
 class ModelOut(BaseModel):
     name: str
     scope: str
@@ -249,6 +303,32 @@ def refusal_out(refusal: Refusal) -> RefusalOut:
 
 def result_out(result: OdorReport | Refusal) -> ReportOut | RefusalOut:
     return refusal_out(result) if isinstance(result, Refusal) else report_out(result)
+
+
+def compare_out(comparison: MixtureComparison) -> CompareOut:
+    def component(c: MixtureComponent) -> ComponentOut:
+        return ComponentOut(
+            query=c.query,
+            counted=c.counted,
+            molecule=(
+                None
+                if c.molecule is None
+                else MoleculeOut.model_validate(c.molecule, from_attributes=True)
+            ),
+            names=names_out(c.names),
+            refusal=None if c.refusal is None else refusal_out(c.refusal),
+            repeated=c.repeated,
+        )
+
+    return CompareOut(
+        model=comparison.model_name,
+        distance=round(comparison.distance, 4),
+        more_distant_share=round(comparison.more_distant_share, 4),
+        typical_error=round(comparison.typical_error, 4),
+        identical=comparison.identical,
+        first=[component(c) for c in comparison.first],
+        second=[component(c) for c in comparison.second],
+    )
 
 
 def model_out(description: ModelDescription) -> ModelOut:

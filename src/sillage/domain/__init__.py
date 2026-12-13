@@ -8,6 +8,7 @@ phase 4 -- has to produce. They must not change because a library did.
 """
 
 from sillage.domain.families import FAMILY_NAMES_RU, FAMILY_OF, Family
+from sillage.domain.mixture import MixtureComparison, MixtureComponent
 from sillage.domain.molecule import InvalidMolecule, KnownMolecule, Molecule, Neighbour
 from sillage.domain.names import MoleculeNames, NameSuggestion, fold, initial, looks_like_name
 from sillage.domain.odor import (
@@ -36,6 +37,8 @@ __all__ = [
     "KnownMolecule",
     "MapPoint",
     "MapPosition",
+    "MixtureComparison",
+    "MixtureComponent",
     "ModelDescription",
     "Molecule",
     "MoleculeNames",

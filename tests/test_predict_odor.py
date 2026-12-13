@@ -304,3 +304,42 @@ def test_neighbours_without_a_known_name_stay_unnamed() -> None:
 
     assert isinstance(report, OdorReport)
     assert report.neighbours[0].names is None
+
+
+class FoldingDirectory(StubDirectory):
+    """Matches the way the real index does: by a folded skeleton, here "koko", which
+    the SMILES of fumaric acid and a synonym of an unrelated alcohol both fold to."""
+
+    def find(self, text: str) -> tuple[str, MoleculeNames, str] | None:
+        if text in {"C(=CC(=O)O)C(=O)O", "Koko"}:
+            return "CCCCCCO", VANILLIN, "Koko"
+        if text == "E330":
+            return "CCO", VANILLIN, "E330"
+        return super().find(text)
+
+
+class CodeAwareReader(StubReader):
+    def read(self, text: str) -> Molecule:
+        if text == "E330":
+            raise InvalidMolecule("not a valid SMILES string: 'E330'")
+        return super().read(text)
+
+
+def test_a_smiles_string_is_never_mistaken_for_a_name_it_folds_like() -> None:
+    """Regression: C(=CC(=O)O)C(=O)O was answered as 3,7-dimethyl-7-methoxyoctan-2-ol."""
+    predict = PredictOdor(
+        reader=CodeAwareReader(),
+        scope=StubScope(),
+        predictor=StubPredictor(),
+        references=StubReferences(),
+        names=FoldingDirectory(),
+    )
+    report = predict("C(=CC(=O)O)C(=O)O")
+    assert isinstance(report, OdorReport)
+    assert report.query_kind == "smiles"
+    assert report.molecule.smiles == "C(=CC(=O)O)C(=O)O"
+
+    # A code that looks like SMILES but does not parse is still found by name.
+    coded = predict("E330")
+    assert isinstance(coded, OdorReport)
+    assert (coded.query_kind, coded.molecule.smiles) == ("name", "CCO")

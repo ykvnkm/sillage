@@ -44,6 +44,8 @@ uv run sillage-predict "COc1cc(C=O)ccc1O"      # ванилин
 uv run sillage-predict "BrCCCCCC=O" --json     # отказ: брома нет в обучающих данных
 curl -X POST localhost:8000/predict -H 'content-type: application/json' \
      -d '{"smiles": "COc1cc(C=O)ccc1O"}'      # HTTP API, документация на /docs
+curl -X POST localhost:8000/compare -H 'content-type: application/json' \
+     -d '{"first": ["лимонен", "цитраль"], "second": ["ванилин", "кумарин"]}'  # две смеси
 ```
 
 Отказ — HTTP 422 с кодом причины, в одной форме для любого отказа

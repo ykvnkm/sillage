@@ -25,6 +25,8 @@ class RefusalReason(StrEnum):
     CHARGED = "charged"
     UNSEEN_ELEMENT = "unseen_element"
     WEIGHT_OUT_OF_RANGE = "weight_out_of_range"
+    NO_USABLE_MOLECULE = "no_usable_molecule"
+    """A mixture to compare has no molecule left the model answers for."""
 
 
 @dataclass(frozen=True, slots=True)

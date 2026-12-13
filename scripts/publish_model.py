@@ -38,7 +38,8 @@ from sillage.paths import DEFAULT_MODEL, project_root
 ARTIFACT_FILES = (CARD_FILE, ESTIMATOR_FILE, CALIBRATOR_FILE, REFERENCE_FILE)
 NAMES_FILE = "names.json"
 MAP_FILE = "map.npz"
-OPTIONAL_FILES = (BOOSTING_FILE, GRAPH_FILE, NAMES_FILE, MAP_FILE)
+MIXTURES_FILE = "mixtures.json"
+OPTIONAL_FILES = (BOOSTING_FILE, GRAPH_FILE, NAMES_FILE, MAP_FILE, MIXTURES_FILE)
 """The ensemble's other components (journal E-020), then what scripts/build_names.py
 and scripts/build_map.py add. Published when present."""
 GITHUB_URL = "https://github.com/ykvnkm/sillage"
@@ -80,7 +81,10 @@ by [Pyrfume](https://pyrfume.org); their records are not redistributed here, onl
 weights derived from them. `reference.json` comes from the merge curated by
 [OpenPOM](https://github.com/BioMachineLearning/openpom), MIT. Molecule names in
 `names.json`: [PubChem](https://pubchem.ncbi.nlm.nih.gov/) (public domain) and
-[Wikidata](https://www.wikidata.org/) (CC0).
+[Wikidata](https://www.wikidata.org/) (CC0). `mixtures.json` holds parameters
+fitted on the training pairs of the
+[DREAM Olfactory Mixtures challenge](https://github.com/Satarifard/DREAM-olfactory-mixtures-prediction-challenge):
+aggregates and the sorted list of rated distances, no mixture definitions.
 
 ---
 

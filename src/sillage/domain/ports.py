@@ -11,6 +11,7 @@ API must not notice which one is plugged in.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Protocol
 
 from sillage.domain.molecule import KnownMolecule, Molecule, Neighbour
@@ -73,6 +74,24 @@ class OdorMap(Protocol):
     def locate(self, embedding: tuple[float, ...]) -> MapPosition: ...
 
     def points(self) -> tuple[MapPoint, ...]: ...
+
+
+class MixtureSpace(Protocol):
+    """Compares mixtures through the embeddings of their molecules."""
+
+    typical_error: float
+    """RMSE of :meth:`distance` on studies held out from fitting it."""
+
+    def distance(
+        self, first: Sequence[tuple[float, ...]], second: Sequence[tuple[float, ...]]
+    ) -> float:
+        """Perceptual distance on the people's 0..1 scale; each argument is the
+        embeddings of one mixture's molecules, at least one each."""
+        ...
+
+    def more_distant_share(self, distance: float) -> float:
+        """Share of the pairs people rated that they found more different."""
+        ...
 
 
 class NameDirectory(Protocol):
