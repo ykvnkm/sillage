@@ -16,10 +16,14 @@ from sillage.data import dream
 from sillage.data.sources import DREAM_TEAMS, dream_team_source_name, get
 from sillage.research.mixtures import (
     cosine_distances,
+    cross_validate,
+    exp_weights,
     fit_scale,
+    fit_weights,
     leaderboard,
     leave_one_study_out,
     mixture_vector,
+    rmse_gain_interval,
     score,
     shift_vectors,
 )
@@ -222,3 +226,52 @@ def test_leave_one_study_out_never_fits_the_line_on_the_held_out_study() -> None
     assert result.loc["x", "pearson"] == pytest.approx(1.0)
     assert result.loc["pooled", "pairs"] == 6
     assert fit_scale(raw[:3], raw[:3]) == pytest.approx((1.0, 0.0))
+
+
+# --- step 4.3: weighting the molecules of a mixture ---------------------------------
+
+
+def test_weighted_mixture_vector_follows_the_weights() -> None:
+    weights = {"a": 3.0, "b": 1.0}
+    assert mixture_vector(("a", "b"), VECTORS, weights) == pytest.approx([0.75, 0.25])
+
+
+def test_cross_validate_hands_out_held_out_predictions_in_pair_order() -> None:
+    pairs = pd.DataFrame({"dataset": ["x", "y", "x"], "distance": [0.1, 0.5, 0.3]})
+    seen = []
+
+    def predict(learn: np.ndarray) -> np.ndarray:
+        seen.append(learn.copy())
+        return np.where(learn, -1.0, pairs["distance"].to_numpy())  # perfect when held out
+
+    table = cross_validate(pairs, predict)
+    assert table.attrs["held_out"] == pytest.approx([0.1, 0.5, 0.3])
+    assert [m.tolist() for m in seen] == [[False, True, False], [True, False, True]]
+
+
+def test_rmse_gain_interval_separates_a_real_gain_from_none() -> None:
+    rng = np.random.default_rng(1)
+    actual = rng.random(300)
+    noisy = actual + rng.normal(0, 0.1, 300)
+    better = actual + rng.normal(0, 0.05, 300)
+    gain, low, high = rmse_gain_interval(better, noisy, actual)
+    assert gain < 0 and high < 0
+    _, low, high = rmse_gain_interval(noisy, noisy, actual)
+    assert low == high == 0
+
+
+def test_fit_weights_recovers_the_weighting_that_generated_the_distances() -> None:
+    rng = np.random.default_rng(2)
+    molecules = [f"m{i}" for i in range(8)]
+    vectors = {m: rng.normal(size=4) for m in molecules}
+    features = {m: np.array([z]) for m, z in zip(molecules, rng.normal(size=8), strict=True)}
+    mixtures = {f"x{i}": tuple(rng.choice(molecules, size=3, replace=False)) for i in range(14)}
+    keys = list(mixtures)
+    pairs = pd.DataFrame(
+        [(keys[i], keys[j]) for i in range(14) for j in range(i + 1, 14)][:60],
+        columns=["mixture_1", "mixture_2"],
+    )
+    truth = exp_weights(np.array([1.0]), features)
+    pairs["distance"] = 0.5 * cosine_distances(pairs, mixtures, vectors, truth) + 0.2
+    theta = fit_weights(pairs, mixtures, vectors, features)
+    assert theta == pytest.approx([1.0], abs=0.05)
