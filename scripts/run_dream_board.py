@@ -6,6 +6,10 @@
 This is the bar for Phase 4: every model of ours is added to this table, scored by
 the same function on the same 46 pairs. The floor row predicts the mean training
 distance for every pair -- what knowing nothing about molecules is worth. Journal E-026.
+
+Our entries are the files ``results/dream_predictions_<name>.csv`` (columns
+``mixture_1``, ``mixture_2``, ``predicted``) that the step scripts write, for example
+scripts/run_mixture_baseline.py; each appears as ``sillage: <name>``.
 """
 
 from __future__ import annotations
@@ -25,7 +29,11 @@ def main() -> int:
     floor = answers[["mixture_1", "mixture_2"]].assign(
         team=FLOOR, predicted=load_dream(Split.TRAIN).pairs["distance"].mean()
     )
-    board = leaderboard(pd.concat([submissions, floor], ignore_index=True), answers)
+    ours = [
+        pd.read_csv(path).assign(team="sillage: " + path.stem.removeprefix("dream_predictions_"))
+        for path in sorted((project_root() / "results").glob("dream_predictions_*.csv"))
+    ]
+    board = leaderboard(pd.concat([submissions, floor, *ours], ignore_index=True), answers)
 
     out = project_root() / "results" / "dream_leaderboard.csv"
     board.round(4).to_csv(out, index=False)

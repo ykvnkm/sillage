@@ -14,7 +14,15 @@ import pytest
 
 from sillage.data import dream
 from sillage.data.sources import DREAM_TEAMS, dream_team_source_name, get
-from sillage.research.mixtures import leaderboard, score
+from sillage.research.mixtures import (
+    cosine_distances,
+    fit_scale,
+    leaderboard,
+    leave_one_study_out,
+    mixture_vector,
+    score,
+    shift_vectors,
+)
 
 SMILES = {1: "CCO", 2: "CCCO", 3: "c1ccccc1", 4: "CC=O"}
 
@@ -170,3 +178,47 @@ def test_leaderboard_refuses_an_entry_that_misses_a_pair() -> None:
     )
     with pytest.raises(ValueError, match="every pair"):
         leaderboard(partial, answers)
+
+
+# --- step 4.2: the embedding-average baseline -------------------------------------
+
+VECTORS = {"a": np.array([1.0, 0.0]), "b": np.array([0.0, 1.0]), "c": np.array([1.0, 1.0])}
+
+
+def test_mixture_vector_leaves_out_molecules_without_a_vector() -> None:
+    assert mixture_vector(("a", "b", "unknown"), VECTORS) == pytest.approx([0.5, 0.5])
+    with pytest.raises(ValueError, match="no molecule"):
+        mixture_vector(("unknown",), VECTORS)
+
+
+def test_cosine_distance_is_zero_for_the_same_direction_and_one_for_orthogonal() -> None:
+    mixtures = {"m1": ("a",), "m2": ("a", "a"), "m3": ("b",)}
+    pairs = pd.DataFrame({"mixture_1": ["m1", "m1"], "mixture_2": ["m2", "m3"]})
+    assert cosine_distances(pairs, mixtures, VECTORS) == pytest.approx([0.0, 1.0])
+
+
+def test_shift_vectors_centers_and_scales_on_the_reference_only() -> None:
+    centered = shift_vectors(VECTORS, ["a", "b"], "centered")
+    assert np.mean([centered["a"], centered["b"]], axis=0) == pytest.approx([0.0, 0.0])
+    assert centered["c"] == pytest.approx([0.5, 0.5])
+    standardized = shift_vectors(VECTORS, ["a", "b"], "standardized")
+    assert np.std([standardized["a"], standardized["b"]], axis=0) == pytest.approx(
+        [1.0, 1.0], rel=1e-4
+    )
+    assert shift_vectors(VECTORS, ["a"], "raw") is VECTORS
+    with pytest.raises(ValueError, match="unknown shift"):
+        shift_vectors(VECTORS, ["a"], "whitened")
+
+
+def test_leave_one_study_out_never_fits_the_line_on_the_held_out_study() -> None:
+    # Study "x" follows distance = raw, study "y" distance = raw + 0.5. Fitted on
+    # "y" alone, the line predicts "x" with an error of exactly 0.5.
+    raw = np.array([0.1, 0.2, 0.3, 0.1, 0.2, 0.3])
+    pairs = pd.DataFrame(
+        {"dataset": ["x"] * 3 + ["y"] * 3, "distance": np.r_[raw[:3], raw[3:] + 0.5]}
+    )
+    result = leave_one_study_out(pairs, raw).set_index("study")
+    assert result.loc["x", "rmse"] == pytest.approx(0.5)
+    assert result.loc["x", "pearson"] == pytest.approx(1.0)
+    assert result.loc["pooled", "pairs"] == 6
+    assert fit_scale(raw[:3], raw[:3]) == pytest.approx((1.0, 0.0))
