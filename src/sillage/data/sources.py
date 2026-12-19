@@ -265,9 +265,82 @@ DREAM_SUBMISSIONS = tuple(
     for team, sha256 in DREAM_TEAMS.items()
 )
 
+# Phase 5, perfume note -> material -> molecule. This table is meant to be published,
+# so every source behind it must allow republishing: CC0, public domain or CC BY, nothing
+# else (ADR-0019). `OPEN_LICENCES` is the whole list, and a test holds the sources to it.
+OPEN_LICENCES = frozenset({"CC0 1.0", "CC BY 4.0"})
+
+_SCENTO_COMMIT = "a9064b5d75a9bf21be37825c1d2a69d4602a2df2"
+_SCENTO_REPO = "https://huggingface.co/datasets/scento/perfume-database"
+_OPENSCENT_COMMIT = "df80979b3fb92329715ec593822823d1d21db967"
+
+
+def _scento(table: str, sha256: str, description: str) -> DataSource:
+    return DataSource(
+        name=f"scento-{table}",
+        url=f"{_SCENTO_REPO}/resolve/{_SCENTO_COMMIT}/{table}.csv",
+        filename=f"scento_{table}.csv",
+        sha256=sha256,
+        licence="CC BY 4.0",
+        homepage=f"{_SCENTO_REPO}/tree/{_SCENTO_COMMIT}",
+        redistribution=Redistribution.ALLOWED,
+        description=description,
+    )
+
+
+def _openscent(table: str, path: str, sha256: str, description: str) -> DataSource:
+    return DataSource(
+        name=f"openscent-{table}",
+        url=f"https://raw.githubusercontent.com/VanPez/openscent/{_OPENSCENT_COMMIT}/{path}",
+        filename=f"openscent_{table}.tsv",
+        sha256=sha256,
+        licence="CC0 1.0",
+        homepage=f"https://github.com/VanPez/openscent/tree/{_OPENSCENT_COMMIT}",
+        redistribution=Redistribution.ALLOWED,
+        description=description,
+    )
+
+
+NOTE_SOURCES = (
+    _scento(
+        "materials",
+        "9b342c803f0b370e96106a4dff0ae56f1f5340bdc82c6e32d180473a9f31764c",
+        "Scento: 420 perfume notes with aliases and origin (natural, accord, synthetic).",
+    ),
+    _scento(
+        "perfumes",
+        "726a1a2af8aef42d801b424b086415b50f6ca33dd2189d6fbd2bcbcb442bf8e5",
+        "Scento: 1479 perfumes with their note pyramids.",
+    ),
+    _openscent(
+        "evidence",
+        "release/v1.0/evidence.tsv",
+        "4c08d3d39c01e9794ea5fe03e12655b6218bc2b25c580f12302377b58bc5a593",
+        "OpenScent v1.0: odour of a molecule with the patent or database quote behind it.",
+    ),
+    _openscent(
+        "molecules",
+        "release/v1.0/molecules.tsv",
+        "3eb3bb6e7bb05f7e33f8e90ac4d90ddecde0e64109c7f36f19fb6a1c92f09f1c",
+        "OpenScent v1.0: structures of its 1682 molecules.",
+    ),
+    _openscent(
+        "materials",
+        "corpus/catalog/materials.tsv",
+        "7d3c972e147c3f2f7fa274a4eef8013332513a861d6160b4174a3f4d05dbf382",
+        "OpenScent: commercial perfumery compounds with structures and trade names.",
+    ),
+)
+
 REGISTRY: dict[str, DataSource] = {
     source.name: source
-    for source in (OPENPOM_CURATED, *PYRFUME_SOURCES, *DREAM_SOURCES, *DREAM_SUBMISSIONS)
+    for source in (
+        OPENPOM_CURATED,
+        *PYRFUME_SOURCES,
+        *DREAM_SOURCES,
+        *DREAM_SUBMISSIONS,
+        *NOTE_SOURCES,
+    )
 }
 
 
