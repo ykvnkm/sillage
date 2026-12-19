@@ -11,7 +11,8 @@
 по русскому или английскому названию, увидеть на карте запахов среди 4777 известных
 и посмотреть, какие атомы дают выбранную ноту; по названию ноты («бергамот») сервис
 показывает молекулы, у которых её записали эксперты. Работа сервиса видна на
-дашборде Grafana. Следующий слой — L1, смеси.
+дашборде Grafana. Слой L1 — сравнение двух смесей — тоже в сервисе. Сейчас в работе
+мост к парфюмам: таблица «нота → молекулы», собранная только из открытых источников.
 
 ### Запустить у себя
 
@@ -132,12 +133,17 @@ L0  Молекулы       GNN structure→odor, multilabel, 135 дескрип�
 | [dream-validation-mixtures](https://github.com/Satarifard/DREAM-olfactory-mixtures-prediction-challenge/tree/d4294949fdc55d6bab145e8d100d58c87daf1bc6) | no licence file; source terms apply | derived-only | DREAM mixtures: post-challenge validation mixtures. |
 | [dream-validation-ratings](https://github.com/Satarifard/DREAM-olfactory-mixtures-prediction-challenge/tree/d4294949fdc55d6bab145e8d100d58c87daf1bc6) | no licence file; source terms apply | derived-only | DREAM mixtures: validation ratings, 16 people rating each pair twice. |
 | [openpom-curated-gs-lf](https://github.com/BioMachineLearning/openpom) | MIT | allowed | Curated Goodscents/Leffingwell merge: 4983 molecules, multilabel odours. |
+| [openscent-evidence](https://github.com/VanPez/openscent/tree/df80979b3fb92329715ec593822823d1d21db967) | CC0 1.0 | allowed | OpenScent v1.0: odour of a molecule with the patent or database quote behind it. |
+| [openscent-materials](https://github.com/VanPez/openscent/tree/df80979b3fb92329715ec593822823d1d21db967) | CC0 1.0 | allowed | OpenScent: commercial perfumery compounds with structures and trade names. |
+| [openscent-molecules](https://github.com/VanPez/openscent/tree/df80979b3fb92329715ec593822823d1d21db967) | CC0 1.0 | allowed | OpenScent v1.0: structures of its 1682 molecules. |
 | [pyrfume-goodscents-behavior](https://github.com/pyrfume/pyrfume-data/tree/8054ea98ed675005ec10e67359902f500e4911b0/goodscents) | no licence file; source terms apply | derived-only | Goodscents: free-text odour descriptors. |
 | [pyrfume-goodscents-molecules](https://github.com/pyrfume/pyrfume-data/tree/8054ea98ed675005ec10e67359902f500e4911b0/goodscents) | no licence file; source terms apply | derived-only | Goodscents: isomeric structures by PubChem id. |
 | [pyrfume-goodscents-stimuli](https://github.com/pyrfume/pyrfume-data/tree/8054ea98ed675005ec10e67359902f500e4911b0/goodscents) | no licence file; source terms apply | derived-only | Goodscents: record to PubChem id. |
 | [pyrfume-leffingwell-behavior](https://github.com/pyrfume/pyrfume-data/tree/8054ea98ed675005ec10e67359902f500e4911b0/leffingwell) | no licence file; source terms apply | derived-only | Leffingwell: 113 binary odour labels. |
 | [pyrfume-leffingwell-molecules](https://github.com/pyrfume/pyrfume-data/tree/8054ea98ed675005ec10e67359902f500e4911b0/leffingwell) | no licence file; source terms apply | derived-only | Leffingwell: structures by stimulus id. |
 | [pyrfume-leffingwell-stimuli](https://github.com/pyrfume/pyrfume-data/tree/8054ea98ed675005ec10e67359902f500e4911b0/leffingwell) | no licence file; source terms apply | derived-only | Leffingwell: stimulus to PubChem id. |
+| [scento-materials](https://huggingface.co/datasets/scento/perfume-database/tree/a9064b5d75a9bf21be37825c1d2a69d4602a2df2) | CC BY 4.0 | allowed | Scento: 420 perfume notes with aliases and origin (natural, accord, synthetic). |
+| [scento-perfumes](https://huggingface.co/datasets/scento/perfume-database/tree/a9064b5d75a9bf21be37825c1d2a69d4602a2df2) | CC BY 4.0 | allowed | Scento: 1479 perfumes with their note pyramids. |
 <!-- END PROVENANCE -->
 
 Названия молекул для поиска (`names.json` рядом с весами) собирает
@@ -148,6 +154,11 @@ L0  Молекулы       GNN structure→odor, multilabel, 135 дескрип�
 Колонка *Redistribution* — не украшение, а рабочее ограничение: `allowed` можно
 публиковать как есть, `derived-only` разрешает публиковать только производные
 артефакты, `forbidden` не допускает и этого.
+
+Таблица «нота → молекулы» строится только на CC0, CC BY и общественном достоянии
+([ADR-0019](docs/adr/0019-note-table-is-built-only-from-open-licences.md)). Статьи, из
+которых взяты составы, и их авторы — в [docs/note-sources.md](docs/note-sources.md);
+собирает таблицу `scripts/build_note_materials.py`.
 
 Загрузка всех источников:
 
